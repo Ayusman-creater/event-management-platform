@@ -9,10 +9,19 @@ import { eventMediaDirectory } from './utils/eventMediaStorage.js'
 import { requireCsrf } from './middleware/requireCsrf.js'
 
 const app = express()
+const allowedOrigins = new Set([
+  'http://localhost:5173',
+  'https://event-management-platform.ayushmansahuayush9.workers.dev',
+])
 
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  origin(origin, callback) {
+    callback(null, allowedOrigins.has(origin))
+  },
   credentials: true,
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+  optionsSuccessStatus: 204,
 }))
 app.use(express.json({ limit: '2mb' }))
 app.use(cookieParser())

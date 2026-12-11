@@ -5,6 +5,7 @@ import mongoose from 'mongoose'
 import test, { after, before } from 'node:test'
 import app from '../app.js'
 import { csrfCookieName, getCsrfCookieOptions, isValidCsrfToken } from '../config/csrf.js'
+import { getAuthCookieOptions } from '../config/auth.js'
 import Event from '../models/Event.js'
 import Organization from '../models/Organization.js'
 import Registration from '../models/Registration.js'
@@ -187,6 +188,50 @@ test('CSRF token is issued, required for writes, and authentication remains requ
     },
   })
   assert.equal(validCsrfWithoutSession.status, 401)
+})
+
+test('CORS allows only configured local and production origins with credentialed preflight', async () => {
+  const origins = [
+    'http://localhost:5173',
+    'https://event-management-platform.ayushmansahuayush9.workers.dev',
+  ]
+  for (const origin of origins) {
+    const response = await fetch(`${baseUrl}/api/health`, { headers: { Origin: origin } })
+    assert.equal(response.headers.get('access-control-allow-origin'), origin)
+    assert.equal(response.headers.get('access-control-allow-credentials'), 'true')
+  }
+
+  const preflight = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: origins[1],
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type,x-csrf-token',
+    },
+  })
+  assert.equal(preflight.status, 204)
+  assert.equal(preflight.headers.get('access-control-allow-origin'), origins[1])
+  assert.equal(preflight.headers.get('access-control-allow-credentials'), 'true')
+  assert.match(preflight.headers.get('access-control-allow-methods') || '', /POST/)
+  assert.match(preflight.headers.get('access-control-allow-headers') || '', /X-CSRF-Token/i)
+
+  const disallowed = await fetch(`${baseUrl}/api/health`, { headers: { Origin: 'https://untrusted.example' } })
+  assert.equal(disallowed.headers.get('access-control-allow-origin'), null)
+})
+
+test('production auth and CSRF cookies support secure cross-origin browser requests', () => {
+  const previousEnvironment = process.env.NODE_ENV
+  process.env.NODE_ENV = 'production'
+  try {
+    for (const options of [getAuthCookieOptions(), getCsrfCookieOptions()]) {
+      assert.equal(options.secure, true)
+      assert.equal(options.sameSite, 'none')
+      assert.equal(options.httpOnly, true)
+    }
+  } finally {
+    if (previousEnvironment === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = previousEnvironment
+  }
 })
 
 test('Organization A cannot list or read Organization B events', async () => {
