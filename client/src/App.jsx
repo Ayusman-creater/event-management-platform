@@ -1,5 +1,4 @@
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { CalendarDays } from 'lucide-react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import ProtectedRoute from '@/routes/ProtectedRoute'
 import RegisterPage from '@/pages/RegisterPage'
@@ -14,6 +13,7 @@ import TicketsPage from '@/pages/TicketsPage'
 import PublicRegistrationPage from '@/pages/PublicRegistrationPage'
 import PublicEventPage from '@/pages/PublicEventPage'
 import EventParticipantsPage from '@/pages/EventParticipantsPage'
+import HomePage from '@/pages/HomePage'
 
 function PublicOnly({ children }) {
   const { organization, isLoading } = useAuth()
@@ -26,22 +26,6 @@ function PublicOnly({ children }) {
     return <Navigate to={location.state?.from?.pathname || '/dashboard'} replace />
   }
   return children
-}
-
-function HomePage() {
-  return (
-    <main className="mx-auto flex min-h-screen max-w-5xl flex-col items-center justify-center px-6 text-center">
-      <div className="mb-6 rounded-2xl bg-primary/10 p-4 text-primary"><CalendarDays aria-hidden="true" size={32} /></div>
-      <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-primary">Event workspace</p>
-      <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Plan better events.</h1>
-      <p className="mt-4 max-w-xl text-muted-foreground">Your event management and registration platform is ready to take shape.</p>
-      <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Link className="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90" to="/register">Create organization account</Link>
-        <Link className="rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary" to="/login">Sign in</Link>
-      </div>
-      <Link className="mt-4 text-sm font-medium text-primary hover:underline" to="/events">Explore events</Link>
-    </main>
-  )
 }
 
 export default function App() {

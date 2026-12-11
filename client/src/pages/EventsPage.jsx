@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CalendarDays, Clock3, Image, LayoutTemplate, LoaderCircle, Pencil, Plus, Search, Trash2, ClipboardList, Ticket, UsersRound } from 'lucide-react'
+import { CalendarDays, Clock3, Image, LayoutTemplate, LoaderCircle, MapPin, Pencil, Plus, Search, Trash2, ClipboardList, Ticket, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -31,7 +31,7 @@ function StatusBadge({ status }) {
 function EventThumbnail({ event }) {
   const imageUrl = event.banner || event.logo
   return (
-    <div className="grid h-20 w-28 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 sm:h-24 sm:w-36">
+    <div className="grid h-24 w-36 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
       {imageUrl ? <img src={imageUrl} alt="" className="h-full w-full object-cover" /> : <Image size={23} className="text-slate-400" aria-hidden="true" />}
     </div>
   )
@@ -184,7 +184,7 @@ export default function EventsPage() {
         {notice && <p className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
         {actionError && <div className="mt-6"><ErrorNotice>{actionError}</ErrorNotice></div>}
 
-        <form onSubmit={handleSubmit(applyFilters)} className="mt-7 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[minmax(0,1fr)_220px_auto] sm:items-end sm:p-5">
+        <form onSubmit={handleSubmit(applyFilters)} className="mt-7 grid min-w-0 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[minmax(0,1fr)_minmax(180px,220px)_auto] sm:items-end sm:p-5">
           <FormField id="event-search" label="Search by event name">
             <div className="relative">
               <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -197,7 +197,7 @@ export default function EventsPage() {
               {statusOptions.map((option) => <option key={option} value={option}>{option[0].toUpperCase() + option.slice(1)}</option>)}
             </select>
           </FormField>
-          <button type="submit" className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Apply filters</button>
+          <button type="submit" className="min-h-11 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Apply filters</button>
         </form>
 
         <section aria-label="Event results" className="mt-5">
@@ -215,21 +215,21 @@ export default function EventsPage() {
           ) : (
             <div className="space-y-3">
               {events.map((event) => (
-                <article key={event.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:p-5">
+                <article key={event.id} className="grid min-w-0 gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[144px_minmax(0,1fr)] sm:items-center sm:p-5 lg:grid-cols-[144px_minmax(0,1fr)_minmax(280px,320px)]">
                   <EventThumbnail event={event} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="max-w-full truncate text-base font-semibold text-slate-950">{event.name}</h2>
+                      <h2 className="min-w-0 break-words text-base font-semibold leading-5 text-slate-950">{event.name}</h2>
                       <StatusBadge status={event.status} />
                     </div>
-                    <p className="mt-1 text-sm text-slate-500">{event.category}</p>
+                    <p className="mt-1 truncate text-sm text-slate-500">{event.category}</p>
                     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600 sm:text-sm">
                       <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} className="text-slate-400" />{formatDate(event.eventDate)}</span>
                       <span className="inline-flex items-center gap-1.5"><Clock3 size={14} className="text-slate-400" />{event.startTime}–{event.endTime}</span>
-                      <span className="capitalize">{event.eventMode}{event.venue ? ` · ${event.venue}` : ''}</span>
+                      <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin size={14} className="shrink-0 text-slate-400" /><span className="truncate">{event.eventMode === 'online' ? 'Online' : event.venue || 'Location not set'}</span></span>
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
+                  <div className="grid min-w-0 grid-cols-2 gap-2 sm:col-span-2 sm:grid-cols-3 md:grid-cols-4 lg:col-span-1 lg:grid-cols-2 [&>*]:inline-flex [&>*]:min-h-10 [&>*]:w-full [&>*]:min-w-0 [&>*]:items-center [&>*]:justify-center [&>*]:whitespace-normal [&>*]:break-words [&>*]:px-2 [&>*]:text-center [&>*]:text-xs [&>*]:leading-4">
                     <button type="button" onClick={() => handlePublication(event, { status: event.status === 'published' ? 'draft' : 'published' })} className="rounded-lg border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700">{event.status === 'published' ? 'Unpublish' : 'Publish'}</button>
                     <button type="button" onClick={() => handlePublication(event, { registrationOpen: event.registrationOpen === false })} className="rounded-lg border px-3 py-2 text-sm font-medium">{event.registrationOpen === false ? 'Reopen registrations' : 'Close registrations'}</button>
                     {event.status === 'published' && <><Link to={`/events/${encodeURIComponent(event.slug)}`} target="_blank" className="rounded-lg border px-3 py-2 text-sm font-medium text-slate-700">Public page</Link><button type="button" onClick={() => copyPublicUrl(event)} className="rounded-lg border px-3 py-2 text-sm">Copy URL</button></>}

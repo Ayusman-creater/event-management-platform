@@ -16,8 +16,10 @@ const originalEventFind = Event.find
 const originalEventFindOne = Event.findOne
 const originalEventFindOneAndDelete = Event.findOneAndDelete
 const originalCountDocuments = Event.countDocuments
+const originalEventAggregate = Event.aggregate
 const originalRegistrationCreate = Registration.create
 const originalRegistrationFind = Registration.find
+const originalRegistrationAggregate = Registration.aggregate
 const organizationA = 'aaaaaaaaaaaaaaaaaaaaaaaa'
 const organizationB = 'bbbbbbbbbbbbbbbbbbbbbbbb'
 
@@ -119,6 +121,7 @@ before(async () => {
     const rows = filterEvents(filter)
     const query = { offset: 0, limitCount: rows.length }
     return {
+      select() { return this },
       sort() { return this },
       skip(value) { query.offset = value; return this },
       limit(value) { query.limitCount = value; return this },
@@ -149,8 +152,10 @@ after(async () => {
   Event.findOne = originalEventFindOne
   Event.findOneAndDelete = originalEventFindOneAndDelete
   Event.countDocuments = originalCountDocuments
+  Event.aggregate = originalEventAggregate
   Registration.create = originalRegistrationCreate
   Registration.find = originalRegistrationFind
+  Registration.aggregate = originalRegistrationAggregate
   if (originalSecret === undefined) delete process.env.JWT_SECRET
   else process.env.JWT_SECRET = originalSecret
 })
@@ -434,6 +439,44 @@ test('Event participant dashboard returns event-scoped statistics and records', 
     assert.equal(registrations[0].mobile, '+1 555 123 4567')
     assert.equal(registrations[0].ticketCategory, 'General')
   } finally { Registration.find = originalRegistrationFind; delete event.tickets }
+})
+
+test('Organization dashboard analytics use real scoped aggregates and reject unknown ranges', async () => {
+  const oldEventAggregate = Event.aggregate
+  const oldRegistrationAggregate = Registration.aggregate
+  Event.aggregate = async ([match]) => {
+    const ownEvents = filterEvents(match.$match)
+    return ownEvents.length ? [{ totalEvents: ownEvents.length, activeEvents: ownEvents.filter((event) => event.status === 'published').length }] : []
+  }
+  Registration.aggregate = async ([match]) => {
+    const ownsRegistration = String(match.$match.organization) === organizationB
+    return [{
+      totals: ownsRegistration ? [{ count: 1 }] : [],
+      byEvent: ownsRegistration ? [{ _id: fixtureEvents[1]._id, count: 1 }] : [],
+      byTicket: [],
+      trends: ownsRegistration ? [{ _id: new Date().toISOString().slice(0, 10), count: 1 }] : [],
+      recent: ownsRegistration ? [{ registrationId: 'org-b-reg', event: fixtureEvents[1]._id, attendeeEmail: 'attendee@example.test', ticketCategory: null, registeredAt: new Date(), responses: [{ label: 'Full Name', fieldId: 'name', value: 'Taylor Guest' }] }] : [],
+    }]
+  }
+  try {
+    const wrongRange = await getAs('/api/dashboard/overview?period=3d', organizationB)
+    assert.equal(wrongRange.status, 400)
+    const responseA = await getAs('/api/dashboard/overview?period=7d', organizationA)
+    const responseB = await getAs('/api/dashboard/overview?period=7d', organizationB)
+    assert.equal(responseA.status, 200)
+    assert.equal(responseB.status, 200)
+    const dataA = (await responseA.json()).data
+    const dataB = (await responseB.json()).data
+    assert.equal(dataA.stats.totalRegistrations, 0)
+    assert.equal(dataA.events.some((event) => event.id === fixtureEvents[1]._id), false)
+    assert.equal(dataB.stats.totalRegistrations, 1)
+    assert.equal(dataB.stats.periodRegistrations, 1)
+    assert.equal(dataB.eventPerformance[0].registrations, 1)
+    assert.equal(dataB.recentRegistrations[0].participantName, 'Taylor Guest')
+  } finally {
+    Event.aggregate = oldEventAggregate
+    Registration.aggregate = oldRegistrationAggregate
+  }
 })
 
 test('Event model validates organizer email, phone, and offline venue independently of route validators', async () => {
